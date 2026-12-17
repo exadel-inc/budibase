@@ -128,7 +128,9 @@ describe("conversation attachments", () => {
           },
         ],
       })
-    ).toThrow("image.png has an unsupported file type")
+    ).toThrow(
+      "image.png has an unsupported file type. Only PDF and text files (TXT, Markdown, CSV, TSV, JSON, YAML, XML) are supported, up to 3 files per conversation at 20 MB each."
+    )
   })
 
   it.each(["What was the revenue?", "Summarize the report."])(
