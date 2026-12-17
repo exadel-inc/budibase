@@ -128,6 +128,7 @@ const operationRoutingActionSchema = z.enum([
   "select_operation",
   "summarize_operations",
   "no_operation",
+  "continue_operation",
   "request_status",
 ])
 
@@ -167,7 +168,8 @@ Return action "request_status" when the user asks about the progress, approval s
 For messages not covered by "request_status", return action "select_operation" only when exactly one live operation is clearly the best match for the latest user request. In that case, return its operationId, and also decide its intent:
 ${INTENT_DECISION_GUIDANCE}
 Return action "summarize_operations" when the user is asking broadly what the agent can do, what it can help with, or wants an overview of available capabilities across operations. In that case, return operationId and intent as null.
-Return action "no_operation" when the request does not fit any operation and should not trigger a capabilities summary. In that case, return operationId and intent as null.
+Return action "continue_operation" when the latest message only makes sense as a direct continuation of the operation already in progress in the recent conversation - e.g. a confirmation ("yes", "ok", "go ahead"), a rejection, or an answer to a question the assistant just asked. In that case, return operationId and intent as null.
+Return action "no_operation" when the request does not fit any operation and should not trigger a capabilities summary, including a new, unrelated question asked after an earlier operation (e.g. a general knowledge or math question). In that case, return operationId and intent as null.
 Be conservative. If the request is ambiguous, too broad, or unrelated to a specific operation, do not select one unless it is clearly a capabilities-overview request.
 Use the operation name, instructions, tools, and knowledge setup as signals.
 Return only the structured output.
@@ -185,7 +187,8 @@ ${operations
   .join("\n")}`
 
 // Remembers the operation a conversation is currently in, so a follow-up turn
-// the router can't classify ("yes", "ok") keeps the same operation/tools.
+// the router flags as continue_operation ("yes", "ok") keeps the same
+// operation/tools.
 const sessionOperationKey = (sessionId: string) =>
   `agent_session_operation_${sessionId}`
 
@@ -255,6 +258,9 @@ export const chooseOperationForQuestion = async ({
         action: "summarize_operations",
       }
     }
+    if (route?.action === "continue_operation") {
+      return { action: "continue_operation" }
+    }
 
     if (route?.action !== "select_operation" || !route.operationId) {
       return {
@@ -288,9 +294,9 @@ export const chooseOperationForQuestion = async ({
 }
 
 // Selects the operation for a run: pin to operationId when given (resume path),
-// else route on the question, else fall back to the conversation's last
-// operation (sticky - keeps the operation + its tools across "yes"/"ok"
-// follow-ups). Records the choice so the next turn can stick to it.
+// else route on the question. Only when the router flags the turn as a
+// follow-up ("yes"/"ok") does it fall back to the conversation's last
+// operation; unrelated turns stay on no_operation. Records the choice so the next turn can stick to it.
 const selectOperationForRun = async ({
   agent,
   sessionId,
@@ -321,18 +327,18 @@ const selectOperationForRun = async ({
     })
   }
 
-  if (route.action === "no_operation" && !operationId) {
+  if (route.action === "continue_operation") {
     const lastOperationId = await getSessionOperationId(sessionId)
     const lastOperation = lastOperationId
       ? getLiveOperations(agent).find(o => o.id === lastOperationId)
       : undefined
-    if (lastOperation) {
-      route = {
-        action: "select_operation",
-        operation: lastOperation,
-        intent: "execute",
-      }
-    }
+    route = lastOperation
+      ? {
+          action: "select_operation",
+          operation: lastOperation,
+          intent: "execute",
+        }
+      : { action: "no_operation" }
   }
 
   if (route.action === "select_operation") {

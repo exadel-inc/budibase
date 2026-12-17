@@ -723,10 +723,10 @@ describe("prepareAgentRunContext", () => {
     mockIsEnabled.mockResolvedValue(true)
     mockRouterStream.mockResolvedValue({
       output: Promise.resolve({
-        action: "no_operation",
+        action: "continue_operation",
         operationId: null,
         intent: null,
-        reason: "Too ambiguous to classify",
+        reason: "Confirms the operation in progress",
       }),
     })
     jest.mocked(cache.get).mockResolvedValueOnce("operation_2")
@@ -740,6 +740,51 @@ describe("prepareAgentRunContext", () => {
 
     expect(result.selectedOperation).toEqual(agent.operations[1])
     expect(result.operationIntent).toBe("execute")
+  })
+
+  it("does not inherit the previous operation for an unrelated turn", async () => {
+    mockIsEnabled.mockResolvedValue(true)
+    mockRouterStream.mockResolvedValue({
+      output: Promise.resolve({
+        action: "no_operation",
+        operationId: null,
+        intent: null,
+        reason: "Unrelated math question",
+      }),
+    })
+    jest.mocked(cache.get).mockResolvedValue("operation_2")
+
+    const result = await prepareAgentRunContext({
+      agent,
+      agentId: "agent_1",
+      sessionId: "session_1",
+      latestQuestion: "What is 2+2?",
+    })
+
+    expect(result.routingAction).toBe("no_operation")
+    expect(result.selectedOperation).toBeUndefined()
+  })
+
+  it("falls back to no_operation for a follow-up without a previous operation", async () => {
+    mockIsEnabled.mockResolvedValue(true)
+    mockRouterStream.mockResolvedValue({
+      output: Promise.resolve({
+        action: "continue_operation",
+        operationId: null,
+        intent: null,
+        reason: "Looks like a confirmation",
+      }),
+    })
+
+    const result = await prepareAgentRunContext({
+      agent,
+      agentId: "agent_1",
+      sessionId: "session_1",
+      latestQuestion: "yes",
+    })
+
+    expect(result.routingAction).toBe("no_operation")
+    expect(result.selectedOperation).toBeUndefined()
   })
 })
 
