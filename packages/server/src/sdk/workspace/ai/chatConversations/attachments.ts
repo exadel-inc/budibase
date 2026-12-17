@@ -85,7 +85,7 @@ const assertSupportedMetadata = (
   const mimetype = normalizeMimetype(attachment.mimetype)
   if (!SUPPORTED_MIME_TYPES.has(mimetype)) {
     throw new HTTPError(
-      `${attachment.filename} has an unsupported file type`,
+      `${attachment.filename} has an unsupported file type. Only PDF and text files (TXT, Markdown, CSV, TSV, JSON, YAML, XML) are supported, up to ${MAX_CONVERSATION_ATTACHMENT_COUNT} files per conversation at 20 MB each.`,
       400
     )
   }
