@@ -131,14 +131,23 @@ function toUserReference(user: User): UserReferenceInfo {
   }
 }
 
+// Linked rows may already have been output-processed, so references can be
+// expanded user objects rather than ids.
+type BBReferenceValue = string | { _id: string }
+
 export function getBBReferenceIds(
-  value: string | string[] | null | undefined
+  value: BBReferenceValue | BBReferenceValue[] | null | undefined
 ): string[] {
   if (!value) {
     return []
   }
-  const ids = typeof value === "string" ? value.split(",") : value
-  return ids.filter(id => !!id)
+  if (typeof value === "string") {
+    return value.split(",").filter(id => !!id)
+  }
+  const refs = Array.isArray(value) ? value : [value]
+  return refs
+    .map(ref => (typeof ref === "string" ? ref : ref?._id))
+    .filter(id => !!id)
 }
 
 export async function fetchUserReferences(
@@ -157,7 +166,7 @@ export async function fetchUserReferences(
 }
 
 export function processOutputBBReference(
-  value: string | null | undefined,
+  value: BBReferenceValue | null | undefined,
   subtype: BBReferenceFieldSubType.USER,
   users: UserReferenceMap
 ): UserReferenceInfo | undefined {
@@ -167,14 +176,14 @@ export function processOutputBBReference(
 
   switch (subtype) {
     case BBReferenceFieldSubType.USER:
-      return users[value]
+      return users[typeof value === "string" ? value : value._id]
     default:
       throw utils.unreachable(subtype)
   }
 }
 
 export function processOutputBBReferences(
-  value: string | string[] | null | undefined,
+  value: BBReferenceValue | BBReferenceValue[] | null | undefined,
   subtype: BBReferenceFieldSubType,
   users: UserReferenceMap
 ): UserReferenceInfo[] | undefined {

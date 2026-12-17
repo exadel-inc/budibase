@@ -236,6 +236,22 @@ describe("bbReferenceProcessor", () => {
     })
   })
 
+  describe("getBBReferenceIds", () => {
+    it.each([
+      ["a csv string", "us_1,us_2", ["us_1", "us_2"]],
+      ["an id array", ["us_1", "us_2"], ["us_1", "us_2"]],
+      [
+        "an array with expanded user objects",
+        ["us_1", { _id: "us_2", primaryDisplay: "user@example.com" }],
+        ["us_1", "us_2"],
+      ],
+      ["a single expanded user object", { _id: "us_1" }, ["us_1"]],
+      ["an empty value", undefined, []],
+    ])("returns ids given %s", (_description, input, expected) => {
+      expect(getBBReferenceIds(input)).toEqual(expected)
+    })
+  })
+
   describe("fetchUserReferences", () => {
     it("fetches all referenced users in a single cache call", async () => {
       const [user1, user2] = _.sampleSize(users, 2)
