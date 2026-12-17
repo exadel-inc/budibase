@@ -607,7 +607,7 @@ jobs:
       group: ${{ github.workflow }}-check-lockfile-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     needs: install-deps
-    if: inputs.run_as_oss != true  && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == 'Budibase/budibase')
+    if: inputs.run_as_oss != true  && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
