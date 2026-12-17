@@ -454,11 +454,40 @@ const normaliseWorkspaceAppUrl = (url?: string) => {
 const normaliseUrlForComparison = (url: string) =>
   url.replace(/\/$/, "").toLowerCase()
 
-const createWorkspaceAppImportDeconflicter = async () => {
-  const existingApps = await sdk.workspaceApps.fetch()
-  const usedNames = existingApps.map(app => app.name)
+const createUniqueNameGenerator = (existingNames: string[]) => {
+  const usedNames = [...existingNames]
   const normalisedNames = new Set(
     usedNames.map(name => helpers.normalizeForComparison(name))
+  )
+
+  return (name: string) => {
+    const unique = normalisedNames.has(helpers.normalizeForComparison(name))
+      ? helpers.duplicateName(name, usedNames)
+      : name
+    usedNames.push(unique)
+    normalisedNames.add(helpers.normalizeForComparison(unique))
+    return unique
+  }
+}
+
+const createDatasourceImportDeconflicter = async () => {
+  const existingDatasources = await sdk.datasources.fetch()
+  const getUniqueName = createUniqueNameGenerator(
+    existingDatasources
+      .map(datasource => datasource.name)
+      .filter((name): name is string => !!name)
+  )
+  return (datasource: Datasource) => {
+    if (datasource.name) {
+      datasource.name = getUniqueName(datasource.name)
+    }
+  }
+}
+
+const createWorkspaceAppImportDeconflicter = async () => {
+  const existingApps = await sdk.workspaceApps.fetch()
+  const getUniqueName = createUniqueNameGenerator(
+    existingApps.map(app => app.name)
   )
   const normalisedUrls = new Set(
     existingApps
@@ -467,23 +496,9 @@ const createWorkspaceAppImportDeconflicter = async () => {
       .map(normaliseUrlForComparison)
   )
 
-  const reserveName = (name: string) => {
-    usedNames.push(name)
-    normalisedNames.add(helpers.normalizeForComparison(name))
-    return name
-  }
-
   const reserveUrl = (url: string) => {
     normalisedUrls.add(normaliseUrlForComparison(url))
     return url
-  }
-
-  const getUniqueName = (name?: string) => {
-    const preferred = name?.trim() || "Imported app"
-    if (!normalisedNames.has(helpers.normalizeForComparison(preferred))) {
-      return reserveName(preferred)
-    }
-    return reserveName(helpers.duplicateName(preferred, usedNames))
   }
 
   const getUniqueUrl = (url: string | undefined, name: string) => {
@@ -503,7 +518,9 @@ const createWorkspaceAppImportDeconflicter = async () => {
   }
 
   return (workspaceApp: WorkspaceApp) => {
-    workspaceApp.name = getUniqueName(workspaceApp.name)
+    workspaceApp.name = getUniqueName(
+      workspaceApp.name?.trim() || "Imported app"
+    )
     workspaceApp.url = getUniqueUrl(workspaceApp.url, workspaceApp.name)
   }
 }
@@ -579,6 +596,7 @@ const sanitiseImportedDoc = async ({
   workspaceId,
   importedProjectId,
   deconflictWorkspaceApp,
+  deconflictDatasource,
   datasourcesById,
 }: {
   doc: AnyDocument
@@ -587,6 +605,7 @@ const sanitiseImportedDoc = async ({
   workspaceId: string
   importedProjectId: string
   deconflictWorkspaceApp: (_workspaceApp: WorkspaceApp) => void
+  deconflictDatasource: (_datasource: Datasource) => void
   datasourcesById: Map<string, Datasource>
 }): Promise<AnyDocument> => {
   const { idMap } = remapper
@@ -628,6 +647,7 @@ const sanitiseImportedDoc = async ({
 
   if (resourceType === ResourceType.DATASOURCE) {
     const datasource = remapped as Datasource
+    deconflictDatasource(datasource)
     for (const entity of Object.values(getDatasourceEntities(datasource))) {
       if (typeof entity.primaryDisplay === "string") {
         entity.primaryDisplay = remapIdReferences(
@@ -1581,6 +1601,7 @@ export async function importProject(
         )
         const deconflictWorkspaceApp =
           await createWorkspaceAppImportDeconflicter()
+        const deconflictDatasource = await createDatasourceImportDeconflicter()
 
         const resources: Partial<Record<ResourceType, string[]>> = {
           [ResourceType.PROJECT]: [importedProject._id!],
@@ -1617,6 +1638,7 @@ export async function importProject(
                   workspaceId,
                   importedProjectId,
                   deconflictWorkspaceApp,
+                  deconflictDatasource,
                   datasourcesById,
                 })
                 return remappedDoc
