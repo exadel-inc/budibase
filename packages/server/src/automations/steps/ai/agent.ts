@@ -193,6 +193,9 @@ export async function run({
             errorLabel: "automation agent",
             sessionId,
             user,
+            requester: hasAuthenticatedRequester(requester)
+              ? requester
+              : undefined,
             outputSchema: structuredOutputSchema,
             promptMode: "automation",
           })
