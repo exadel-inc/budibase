@@ -198,7 +198,7 @@ Jika Anda mengalami masalah di antara pembaruan, silakan gunakan panduan [disini
 
 ## Kontributor ✨
 
-Terima kasih untuk orang-orang hebat ini ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Terima kasih untuk orang-orang hebat ini ([emoji key](https://allcontributors.org/docs/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->

@@ -177,7 +177,7 @@ Budibase はオープンソースであり、[GPL v3](https://www.gnu.org/licens
 
 ## Contributors ✨
 
-すばらしい皆さまに感謝しかありません。([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+すばらしい皆さまに感謝しかありません。([emoji key](https://allcontributors.org/docs/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
