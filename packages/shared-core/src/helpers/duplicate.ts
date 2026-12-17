@@ -13,7 +13,8 @@
 export const duplicateName = (name: string, allNames: string[]) => {
   const duplicatePattern = new RegExp(`\\s(\\d+)$`)
   const baseName = name.split(duplicatePattern)[0]
-  const isDuplicate = new RegExp(`${baseName}\\s(\\d+)$`)
+  const escapedBaseName = baseName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const isDuplicate = new RegExp(`${escapedBaseName}\\s(\\d+)$`)
 
   // get the sequence from matched names
   const sequence: number[] = []
