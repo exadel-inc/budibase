@@ -37,6 +37,20 @@ describe("duplicate", () => {
 
       expect(duplicate).toBe("foo 1")
     })
+
+    it("with regex special characters in the name", async () => {
+      const duplicate = duplicateName("C++", ["C++"])
+
+      expect(duplicate).toBe("C++ 1")
+    })
+
+    it("with regex group characters in the name", async () => {
+      const names = ["foo (bar)", "foo (bar) 1"]
+
+      const duplicate = duplicateName("foo (bar)", names)
+
+      expect(duplicate).toBe("foo (bar) 2")
+    })
   })
 })
 
