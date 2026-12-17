@@ -184,7 +184,7 @@ Budibase는 오픈 소스이며, 라이선스는 다음과 같습니다 [GPL v3]
 
 ## Contributors  ✨
 
-훌륭한 여러분께 감사할 따름입니다. ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+훌륭한 여러분께 감사할 따름입니다. ([emoji key](https://allcontributors.org/docs/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->

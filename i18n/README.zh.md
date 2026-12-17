@@ -161,7 +161,7 @@ Budibase是开源的。该构建器的许可证为[AGPL v3](https://www.gnu.org/
 
 ## 贡献者 ✨
 
-感谢这些出色的人 ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+感谢这些出色的人 ([emoji key](https://allcontributors.org/docs/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->

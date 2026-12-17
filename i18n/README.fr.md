@@ -175,7 +175,7 @@ Si vous rencontrez des problèmes entre les mises à jour du builder, veuillez u
 
 ## Contributeurs ✨
 
-Merci à ces personnes merveilleuses ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Merci à ces personnes merveilleuses ([emoji key](https://allcontributors.org/docs/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
