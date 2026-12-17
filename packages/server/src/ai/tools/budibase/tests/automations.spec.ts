@@ -3,13 +3,17 @@ import TestConfiguration from "../../../../tests/utilities/TestConfiguration"
 import { createAutomationBuilder } from "../../../../automations/tests/utilities/AutomationTestBuilder"
 import {
   AutomationIOType,
+  BBReferenceFieldSubType,
+  FieldType,
   AutomationStatus,
   AutomationStepResult,
   AutomationTriggerStepId,
   AutomationTriggerResult,
   PlatformActionResourceOrigin,
+  UserBindings,
 } from "@budibase/types"
 import { captureRunMetadata } from "../../../../automations/tests/utilities"
+import { basicTable } from "../../../../tests/utilities/structures"
 import createAutomationTools from "../automations"
 
 interface TriggerAutomationStepsResult {
@@ -32,11 +36,13 @@ describe("AI Tools - Automations", () => {
 
   const getTriggerAutomationTool = (
     automation: any,
-    triggeredBy?: PlatformActionResourceOrigin
+    triggeredBy?: PlatformActionResourceOrigin,
+    requester?: UserBindings
   ) => {
     const tools = createAutomationTools({
       automations: [automation],
       triggeredBy,
+      requester,
     })
     const automationName = automation.name || automation._id
     const tool = tools.find(t => t.readableName === `${automationName}.trigger`)
@@ -165,6 +171,93 @@ describe("AI Tools - Automations", () => {
       )
 
       expect(metadata.map(run => run?.triggeredBy)).toEqual([agent])
+    })
+
+    it("exposes the requester as Current User", async () => {
+      const { automation: targetAutomation } = await createAutomationBuilder(
+        config
+      )
+        .onAppAction()
+        .serverLog({ text: "{{ [user].[globalId] }}|{{ [user].[email] }}" })
+        .save()
+      const user = config.getUser()
+      const requester: UserBindings = {
+        _id: user._id,
+        globalId: user._id,
+        email: user.email,
+      }
+
+      const tool = getTriggerAutomationTool(
+        targetAutomation,
+        undefined,
+        requester
+      )
+      const result = await runInContext(() =>
+        executeTool<TriggerAutomationStepsResult>(tool, { fields: {} })
+      )
+
+      expect(result.steps[1].outputs.message).toContain(
+        `${user._id}|${user.email}`
+      )
+    })
+
+    it("creates a row referencing the requester", async () => {
+      const table = await config.api.table.save(
+        basicTable(undefined, {
+          schema: {
+            owner: {
+              name: "owner",
+              type: FieldType.BB_REFERENCE_SINGLE,
+              subtype: BBReferenceFieldSubType.USER,
+            },
+          },
+        })
+      )
+      const { automation: targetAutomation } = await createAutomationBuilder(
+        config
+      )
+        .onAppAction({ fields: { content: AutomationIOType.STRING } })
+        .createRow({
+          row: {
+            tableId: table._id!,
+            name: "{{ trigger.fields.content }}",
+            owner: "{{ [user].[globalId] }}",
+          },
+        })
+        .save()
+      const user = config.getUser()
+
+      const tool = getTriggerAutomationTool(targetAutomation, undefined, {
+        _id: user._id,
+        globalId: user._id,
+      })
+      await runInContext(() =>
+        executeTool(tool, { fields: { content: "New laptop" } })
+      )
+
+      const { rows } = await config.api.row.search(table._id!)
+      expect(rows).toEqual([
+        expect.objectContaining({
+          name: "New laptop",
+          owner: expect.objectContaining({ _id: user._id }),
+        }),
+      ])
+    })
+
+    it("leaves Current User empty without a requester", async () => {
+      const { automation: targetAutomation } = await createAutomationBuilder(
+        config
+      )
+        .onAppAction()
+        .serverLog({ text: "requester:{{ [user].[globalId] }}" })
+        .save()
+
+      const tool = getTriggerAutomationTool(targetAutomation)
+      const result = await runInContext(() =>
+        executeTool<TriggerAutomationStepsResult>(tool, { fields: {} })
+      )
+
+      expect(result.steps[1].outputs.message).toMatch(/requester:$/)
     })
 
     it("should not create tool for non-APP automations", async () => {

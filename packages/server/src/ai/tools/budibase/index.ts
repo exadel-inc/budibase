@@ -3,6 +3,7 @@ import {
   TableSourceType,
   type PlatformActionResourceOrigin,
   type Table,
+  type UserBindings,
 } from "@budibase/types"
 import { helpers } from "@budibase/shared-core"
 import type { AiToolDefinition } from ".."
@@ -22,9 +23,14 @@ export const getBudibaseTools = (
   datasourceNamesById: Record<string, string> = {},
   datasourceIconTypesById: Record<string, string> = {},
   automations: Automation[] = [],
-  triggeredBy?: PlatformActionResourceOrigin
+  triggeredBy?: PlatformActionResourceOrigin,
+  requester?: UserBindings
 ): BudibaseToolDefinition[] => {
-  const baseTools = createAutomationTools({ automations, triggeredBy })
+  const baseTools = createAutomationTools({
+    automations,
+    triggeredBy,
+    requester,
+  })
 
   const rowTools = tables
     .filter(table => table._id)
