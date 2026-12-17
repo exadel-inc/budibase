@@ -3,6 +3,8 @@ import {
   AutoFieldSubType,
   BasicOperator,
   FieldType,
+  IdentityType,
+  InternalTable,
   PermissionLevel,
   PermissionType,
   RelationshipType,
@@ -10,6 +12,7 @@ import {
   type TableSchema,
   type BasicViewFieldMetadata,
 } from "@budibase/types"
+import { context } from "@budibase/backend-core"
 import { type BudibaseToolDefinition, getBudibaseTools } from ".."
 import { createRowTools } from "../rows"
 import sdk from "../../../../sdk"
@@ -514,6 +517,59 @@ describe("AI Tools - Rows", () => {
     expect(persistedRow.name).toBe("Updated name")
     expect(persistedRow.description).toBe("original description")
   })
+
+  it.each(["create_row", "update_row"])(
+    "records the requester in Updated By for %s",
+    async action => {
+      const table = await config.api.table.save(
+        basicTable(undefined, {
+          schema: {
+            name: { name: "name", type: FieldType.STRING },
+            "Updated By": {
+              name: "Updated By",
+              type: FieldType.LINK,
+              autocolumn: true,
+              subtype: AutoFieldSubType.UPDATED_BY,
+              tableId: InternalTable.USER_METADATA,
+              fieldName: "agent-updated-by",
+              relationshipType: RelationshipType.MANY_TO_ONE,
+            },
+          },
+        })
+      )
+      const existingRow = await config.api.row.save(table._id!, {
+        name: "original",
+      })
+      const rowTool = getBudibaseTools([table]).find(
+        tool => tool.name === `${table._id}_${action}`
+      )
+      if (!rowTool) {
+        throw new Error(`${action} tool not found`)
+      }
+      const input =
+        action === "create_row"
+          ? { data: { name: "agent" } }
+          : {
+              rowId: existingRow._id!,
+              rowRev: existingRow._rev!,
+              data: { name: "agent" },
+            }
+
+      const result = await context.doInIdentityContext(
+        {
+          _id: config.getUser()._id,
+          type: IdentityType.USER,
+          tenantId: config.getTenantId(),
+        },
+        () => executeTool(rowTool, input)
+      )
+
+      const persistedRow = await config.api.row.get(table._id!, result.row._id!)
+      expect(persistedRow["Updated By"]).toEqual([
+        expect.objectContaining({ _id: config.userMetadataId }),
+      ])
+    }
+  )
 
   it("does not return row fields from a redacted write tool", async () => {
     const table = await config.api.table.save(basicTable())

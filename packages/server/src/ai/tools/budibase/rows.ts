@@ -4,6 +4,7 @@ import { z } from "zod"
 import validateJs from "validate.js"
 import {
   FieldType,
+  IdentityType,
   JsonFieldSubType,
   SortOrder,
   TableSourceType,
@@ -27,7 +28,9 @@ import {
   getTableIdFromViewId,
   utils,
 } from "@budibase/shared-core"
+import { context } from "@budibase/backend-core"
 import sdk from "../../../sdk"
+import { generateUserMetadataID } from "../../../db/utils"
 import type { BudibaseToolDefinition } from "."
 import {
   getAgentTableFields,
@@ -442,6 +445,13 @@ const sanitizeRowToolResult = (
   return result
 }
 
+const getRequesterUserId = () => {
+  const identity = context.getIdentity()
+  return identity?._id && identity.type === IdentityType.USER
+    ? generateUserMetadataID(identity._id)
+    : undefined
+}
+
 const ROW_TOOL: Record<RowToolAction, RowTool> = {
   list_rows: {
     description: "List rows in a given table with optional pagination",
@@ -485,7 +495,7 @@ const ROW_TOOL: Record<RowToolAction, RowTool> = {
       data: z.record(z.string(), z.any()).describe(DATA_FIELD_DESCRIPTION),
     }),
     execute: async (tableId, { data }) => {
-      const { row } = await sdk.rows.save(tableId, data, undefined)
+      const { row } = await sdk.rows.save(tableId, data, getRequesterUserId())
       return { row }
     },
   },
@@ -509,7 +519,11 @@ const ROW_TOOL: Record<RowToolAction, RowTool> = {
         existingRow = await sdk.rows.find(getTableIdFromViewId(tableId), rowId)
       }
       const rowData = { ...existingRow, ...data, _id: rowId, _rev: rowRev }
-      const { row } = await sdk.rows.save(tableId, rowData, undefined)
+      const { row } = await sdk.rows.save(
+        tableId,
+        rowData,
+        getRequesterUserId()
+      )
       return { row }
     },
   },
