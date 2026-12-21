@@ -2537,6 +2537,58 @@ describe("/projects", () => {
     )
   })
 
+  it("renames imported datasources whose names already exist in the workspace", async () => {
+    const { project } = await config.api.project.create({
+      name: "Operations",
+    })
+    await config.api.datasource.create({
+      ...basicDatasource().datasource,
+      name: "Test",
+      projectIds: [project._id],
+    })
+
+    const body = await config.api.project.export(project._id)
+    const destinationWorkspace = await config.api.workspace.create({
+      name: "Imported workspace",
+    })
+
+    await config.withHeaders(
+      { [Header.WORKSPACE_ID]: destinationWorkspace.appId },
+      async () => {
+        await config.api.datasource.create({
+          ...basicDatasource().datasource,
+          name: "Test",
+        })
+
+        const imported = await config.api.project.import(body)
+        const importedDatasource = await config.api.datasource.get(
+          imported.resources.datasource?.[0]!
+        )
+
+        expect(importedDatasource.name).toBe("Test 1")
+        expect(imported.requirements).toContainEqual(
+          expect.objectContaining({
+            type: "datasource_secrets",
+            resourceId: importedDatasource._id,
+            name: "Test 1",
+          })
+        )
+
+        const stored = await config.doInContext(
+          destinationWorkspace.appId,
+          () => context.getWorkspaceDB().get<Project>(imported.project._id)
+        )
+        expect(stored.importSetup?.requirements).toContainEqual(
+          expect.objectContaining({
+            type: "datasource_secrets",
+            resourceId: importedDatasource._id,
+            name: "Test 1",
+          })
+        )
+      }
+    )
+  })
+
   it("rejects encrypted project imports without a password", async () => {
     const { project } = await config.api.project.create({
       name: "Operations",
