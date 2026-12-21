@@ -15,8 +15,10 @@ export async function retry<T>(
 
   let lastError: any
   for (let i = 0; i < times; i++) {
-    const backoff = 1.5 ** i * 1000 * (Math.random() + 0.5)
-    await wait(backoff)
+    if (i > 0) {
+      const backoff = 1.5 ** (i - 1) * 1000 * (Math.random() + 0.5)
+      await wait(backoff)
+    }
 
     try {
       return await fn()
