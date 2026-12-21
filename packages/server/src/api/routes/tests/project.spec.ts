@@ -2573,6 +2573,18 @@ describe("/projects", () => {
             name: "Test 1",
           })
         )
+
+        const stored = await config.doInContext(
+          destinationWorkspace.appId,
+          () => context.getWorkspaceDB().get<Project>(imported.project._id)
+        )
+        expect(stored.importSetup?.requirements).toContainEqual(
+          expect.objectContaining({
+            type: "datasource_secrets",
+            resourceId: importedDatasource._id,
+            name: "Test 1",
+          })
+        )
       }
     )
   })

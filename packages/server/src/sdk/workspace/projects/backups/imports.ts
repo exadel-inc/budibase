@@ -470,7 +470,9 @@ const createUniqueNameGenerator = (existingNames: string[]) => {
   }
 }
 
-const createDatasourceImportDeconflicter = async () => {
+const createDatasourceImportDeconflicter = async (
+  importedNames: Map<string, string>
+) => {
   const existingDatasources = await sdk.datasources.fetch()
   const getUniqueName = createUniqueNameGenerator(
     existingDatasources
@@ -480,6 +482,7 @@ const createDatasourceImportDeconflicter = async () => {
   return (datasource: Datasource) => {
     if (datasource.name) {
       datasource.name = getUniqueName(datasource.name)
+      importedNames.set(datasource._id!, datasource.name)
     }
   }
 }
@@ -1601,7 +1604,10 @@ export async function importProject(
         )
         const deconflictWorkspaceApp =
           await createWorkspaceAppImportDeconflicter()
-        const deconflictDatasource = await createDatasourceImportDeconflicter()
+        const importedDatasourceNames = new Map<string, string>()
+        const deconflictDatasource = await createDatasourceImportDeconflicter(
+          importedDatasourceNames
+        )
 
         const resources: Partial<Record<ResourceType, string[]>> = {
           [ResourceType.PROJECT]: [importedProject._id!],
@@ -1679,11 +1685,18 @@ export async function importProject(
         const requirements = buildRequirements({
           docs: extracted.docs,
           datasourcesById,
-        }).map(requirement => ({
-          ...requirement,
-          resourceId:
-            idMap.get(requirement.resourceId) || requirement.resourceId,
-        }))
+        }).map(requirement => {
+          const resourceId =
+            idMap.get(requirement.resourceId) || requirement.resourceId
+          return {
+            ...requirement,
+            resourceId,
+            name:
+              (requirement.type === "datasource_secrets" &&
+                importedDatasourceNames.get(resourceId)) ||
+              requirement.name,
+          }
+        })
 
         const savedProject = await context.getWorkspaceDB().put(
           {
