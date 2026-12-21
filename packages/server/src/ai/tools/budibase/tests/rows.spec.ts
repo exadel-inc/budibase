@@ -531,8 +531,8 @@ describe("AI Tools - Rows", () => {
               autocolumn: true,
               subtype: AutoFieldSubType.UPDATED_BY,
               tableId: InternalTable.USER_METADATA,
-              fieldName: "agent-updated-by",
-              relationshipType: RelationshipType.MANY_TO_ONE,
+              fieldName: `agent-updated-by-${action}`,
+              relationshipType: RelationshipType.MANY_TO_MANY,
             },
           },
         })
