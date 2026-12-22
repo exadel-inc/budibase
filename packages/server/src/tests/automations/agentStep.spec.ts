@@ -210,6 +210,52 @@ describe("automation agent step", () => {
     )
   })
 
+  it("runs without a requester when admin execution has no authenticated user", async () => {
+    await run({
+      inputs: {
+        agentId: "agent-id",
+        prompt: "Create the row",
+        executionPrincipal: ToolExecutionPrincipal.ADMIN,
+      },
+      appId: "test",
+      context: {},
+      emitter,
+    })
+
+    expect(prepareAgentChatRunMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user: expect.objectContaining({ roleId: "ADMIN" }),
+        requester: null,
+      })
+    )
+  })
+
+  it("keeps the triggering user as requester when executing as admin", async () => {
+    const requester = {
+      _id: "user-id",
+      globalId: "us_global-user-id",
+      email: "requester@example.com",
+      roleId: "BASIC",
+    }
+    await run({
+      inputs: {
+        agentId: "agent-id",
+        prompt: "Create the row",
+        executionPrincipal: ToolExecutionPrincipal.ADMIN,
+      },
+      appId: "test",
+      context: { user: requester },
+      emitter,
+    })
+
+    expect(prepareAgentChatRunMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user: expect.objectContaining({ roleId: "ADMIN" }),
+        requester,
+      })
+    )
+  })
+
   it("fails requester execution when the trigger has no authenticated user", async () => {
     const result = await run({
       inputs: {

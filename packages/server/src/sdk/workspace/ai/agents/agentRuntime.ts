@@ -85,8 +85,9 @@ interface PrepareAgentChatRunParams {
   outputSchema?: Record<string, any>
   promptMode?: "interactive" | "automation"
   // Authenticated user the run acts for, when it differs from the user the
-  // run executes as. Derived from the user otherwise.
-  requester?: UserBindings
+  // run executes as. Derived from the user when omitted; null means the run
+  // has no authenticated requester, even if the user has a global ID.
+  requester?: UserBindings | null
 }
 
 export interface AgentChatRun {
@@ -635,7 +636,7 @@ const prepareAgentChatRunInternal = async ({
   const buildPromptOptions: BuildPromptAndToolsOptions = {
     includeGoal: promptMode === "automation",
     escalationGateContext,
-    requester: requesterBindings,
+    requester: requesterBindings ?? undefined,
   }
   if (promptMode === "interactive") {
     buildPromptOptions.baseSystemPrompt = ai.agentSystemPrompt(
