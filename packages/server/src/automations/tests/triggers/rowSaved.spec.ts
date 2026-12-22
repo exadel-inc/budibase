@@ -1,8 +1,25 @@
 import { Automation, Table } from "@budibase/types"
 import { basicTable } from "../../../tests/utilities/structures"
 import TestConfiguration from "../../../tests/utilities/TestConfiguration"
-import { captureAutomationResults } from "../utilities"
+import { captureAutomationResults, getTestQueue } from "../utilities"
 import { createAutomationBuilder } from "../utilities/AutomationTestBuilder"
+
+// The row save trigger queues its job from an unawaited event listener, so wait
+// for the job itself rather than relying on the capture helper's fixed delay.
+async function saveRowAndWaitForJob(save: () => Promise<unknown>) {
+  const queue = getTestQueue()
+  let onMessage!: () => void
+  const queued = new Promise<void>(resolve => {
+    onMessage = resolve
+    queue.on("message", onMessage)
+  })
+  try {
+    await save()
+    await queued
+  } finally {
+    queue.off("message", onMessage)
+  }
+}
 
 describe("row saved trigger", () => {
   const config = new TestConfiguration()
@@ -28,7 +45,11 @@ describe("row saved trigger", () => {
 
   it("should queue a Bull job when a row is created", async () => {
     const results = await captureAutomationResults(automation, () =>
-      config.withProdApp(() => config.api.row.save(table._id!, { name: "foo" }))
+      saveRowAndWaitForJob(() =>
+        config.withProdApp(() =>
+          config.api.row.save(table._id!, { name: "foo" })
+        )
+      )
     )
 
     expect(results).toHaveLength(1)
@@ -47,7 +68,9 @@ describe("row saved trigger", () => {
 
   it("should queue a Bull job when a row is created in dev", async () => {
     const results = await captureAutomationResults(automation, () =>
-      config.api.row.save(table._id!, { name: "foo" })
+      saveRowAndWaitForJob(() =>
+        config.api.row.save(table._id!, { name: "foo" })
+      )
     )
 
     expect(results).toHaveLength(1)

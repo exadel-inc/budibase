@@ -12,6 +12,7 @@ import {
   PermissionType,
   type PlatformActionResourceOrigin,
   ToolExecutionPrincipal,
+  type UserBindings,
 } from "@budibase/types"
 import * as triggers from "../../../automations/triggers"
 import sdk from "../../../sdk"
@@ -101,10 +102,12 @@ const triggerAutomationById = async ({
   automationId,
   fields,
   triggeredBy,
+  requester,
 }: {
   automationId: string
   fields?: Record<string, unknown> | null
   triggeredBy?: PlatformActionResourceOrigin
+  requester?: UserBindings
 }) => {
   const resolvedFields = fields ?? {}
 
@@ -126,6 +129,7 @@ const triggerAutomationById = async ({
     automation,
     {
       fields: resolvedFields,
+      user: requester,
       triggeredBy,
     },
     { getResponses: true }
@@ -212,13 +216,17 @@ const AUTOMATION_TOOLS: BudibaseToolDefinition[] = [
 ]
 
 // triggeredBy is the agent the tools are built for, so the runs they start
-// are attributed to it rather than to the principal the tool executes as
+// are attributed to it rather than to the principal the tool executes as.
+// requester is the authenticated user the agent acts for, exposed to the run
+// as Current User regardless of the tool's execution principal
 const createAutomationTools = ({
   automations = [],
   triggeredBy,
+  requester,
 }: {
   automations?: Automation[]
   triggeredBy?: PlatformActionResourceOrigin
+  requester?: UserBindings
 }): BudibaseToolDefinition[] => {
   const automationTriggerTools = automations
     .filter(
@@ -267,6 +275,7 @@ const createAutomationTools = ({
               automationId: automation._id!,
               fields,
               triggeredBy,
+              requester,
             })
           },
         }),

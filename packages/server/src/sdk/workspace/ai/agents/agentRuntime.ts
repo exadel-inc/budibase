@@ -1,4 +1,4 @@
-import { cache, context, events, roles } from "@budibase/backend-core"
+import { cache, context, db, events, roles } from "@budibase/backend-core"
 import { ai } from "@budibase/pro"
 import { helpers } from "@budibase/shared-core"
 import {
@@ -14,6 +14,7 @@ import {
   type AgentExecutionContext,
   type AgentRequester,
   type EscalationReviewParameter,
+  type UserBindings,
 } from "@budibase/types"
 import {
   InvalidToolInputError,
@@ -83,6 +84,10 @@ interface PrepareAgentChatRunParams {
   executedApproval?: ApprovedToolCall
   outputSchema?: Record<string, any>
   promptMode?: "interactive" | "automation"
+  // Authenticated user the run acts for, when it differs from the user the
+  // run executes as. Derived from the user when omitted; null means the run
+  // has no authenticated requester, even if the user has a global ID.
+  requester?: UserBindings | null
 }
 
 export interface AgentChatRun {
@@ -522,6 +527,18 @@ const getAgentRequester = ({
   }
 }
 
+// Synthetic users (automation sessions, unlinked chat users) have no global
+// user ID and therefore no authenticated requester.
+const getAuthenticatedRequester = (
+  user: ContextUser
+): UserBindings | undefined => {
+  const globalId = user.globalId || user._id
+  if (!globalId || !db.isGlobalUserID(globalId)) {
+    return undefined
+  }
+  return { ...sdk.users.getUserContextBindings(user), globalId }
+}
+
 const resolveLatestQuestion = ({
   latestQuestion,
   chat,
@@ -543,6 +560,7 @@ const prepareAgentChatRunInternal = async ({
   executedApproval,
   outputSchema,
   promptMode = "interactive",
+  requester: requesterBindings = getAuthenticatedRequester(user),
   sessionLogIndexer,
 }: PrepareAgentChatRunParams & {
   sessionLogIndexer: ReturnType<typeof createSessionLogIndexer>
@@ -618,6 +636,7 @@ const prepareAgentChatRunInternal = async ({
   const buildPromptOptions: BuildPromptAndToolsOptions = {
     includeGoal: promptMode === "automation",
     escalationGateContext,
+    requester: requesterBindings ?? undefined,
   }
   if (promptMode === "interactive") {
     buildPromptOptions.baseSystemPrompt = ai.agentSystemPrompt(

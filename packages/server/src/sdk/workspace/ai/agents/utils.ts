@@ -10,6 +10,7 @@ import {
   type ActionAiAgentToolExecuted,
   type AgentExecutionContext,
   type PlatformActionResourceOrigin,
+  type UserBindings,
 } from "@budibase/types"
 import {
   getReadableQueryToolBinding,
@@ -106,7 +107,13 @@ export function toToolMetadata(tool: AiToolDefinition): ToolMetadata {
 
 export async function getAvailableTools(
   aiconfigId?: string,
-  { invokingAgent }: { invokingAgent?: PlatformActionResourceOrigin } = {}
+  {
+    invokingAgent,
+    requester,
+  }: {
+    invokingAgent?: PlatformActionResourceOrigin
+    requester?: UserBindings
+  } = {}
 ): Promise<AiToolDefinition[]> {
   const [queries, datasources, aiConfig, tables, automations] =
     await Promise.all([
@@ -162,7 +169,8 @@ export async function getAvailableTools(
       datasourceNamesById,
       datasourceIconTypesById,
       automations,
-      invokingAgent
+      invokingAgent,
+      requester
     ),
     ...restQueryTools,
     ...datasourceQueryTools,
@@ -191,6 +199,7 @@ export interface BuildPromptAndToolsOptions {
   fallbackPromptInstructions?: string
   executionContext?: AgentExecutionContext
   escalationGateContext?: EscalationGateContext
+  requester?: UserBindings
 }
 
 export async function buildPromptAndTools(
@@ -217,6 +226,7 @@ export async function buildPromptAndTools(
 
   const allTools = await getAvailableTools(agent.aiconfig, {
     invokingAgent: { type: "agent", id: agentId, label: agent.name },
+    requester: options.requester,
   })
   const toolConfigs = operation?.enabledTools || []
   const enabledToolNames = new Set(toolConfigs.map(config => config.toolName))
